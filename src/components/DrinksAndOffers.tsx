@@ -95,6 +95,7 @@ export const DrinksAndOffers: React.FC<DrinksAndOffersProps> = ({
       titleAr: 'المساء: شاي وشات',
       category: 'chaat',
       sampleId: 'gol-gappay',
+      photo: '/images/chai.png',
     },
     {
       id: 'm4',
@@ -113,7 +114,7 @@ export const DrinksAndOffers: React.FC<DrinksAndOffersProps> = ({
       titleAr: 'عطلة الأسبوع: وليمة العائلة',
       category: 'rice',
       sampleId: 'large-chicken-biryani',
-      photo: SITE_DATA.photos.interior,
+      photo: '/images/family-feast.png',
     },
     {
       id: 'm6',

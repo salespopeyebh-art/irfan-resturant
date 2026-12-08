@@ -29,7 +29,7 @@ export const KitchenAndDining: React.FC<KitchenAndDiningProps> = ({ lang, onSeeM
       titleAr: 'فطور الصباح',
       subtitleEn: 'Halwa puri, paratha & chai from 6 AM',
       subtitleAr: 'حلوى بوري وباراثا طازجة من 6 صباحاً',
-      image: SITE_DATA.photos.breakfastGuests,
+      image: '/images/breakfast-spread.png',
       dishId: null,
     },
     {
@@ -47,7 +47,7 @@ export const KitchenAndDining: React.FC<KitchenAndDiningProps> = ({ lang, onSeeM
       titleAr: 'الكراهي',
       subtitleEn: 'Sizzling iron wok over high flame',
       subtitleAr: 'كراهي حديدي طازج على نار عالية',
-      image: null,
+      image: '/images/kitchen-karahi-fire.png',
       dishId: 'chicken-karahi',
     },
     {
@@ -56,7 +56,7 @@ export const KitchenAndDining: React.FC<KitchenAndDiningProps> = ({ lang, onSeeM
       titleAr: 'التندور والمشويات',
       subtitleEn: 'Charcoal tikka & hand-slapped naan',
       subtitleAr: 'تكا على الفحم وخبز نان بالتنور',
-      image: null,
+      image: '/images/kitchen-tandoor.png',
       dishId: 'mix-grill-meal',
     },
     {

@@ -66,8 +66,15 @@ export const SplitKitchenAndReviews: React.FC<SplitKitchenAndReviewsProps> = ({
             className="relative rounded-[30px] sm:rounded-[38px] overflow-hidden h-[430px] sm:h-[520px] select-none touch-none shadow-[0_26px_70px_rgba(42,10,14,0.28)] cursor-ew-resize"
           >
             {/* Right side layer: SPICE (Karahi & Handi) */}
-            <div className="absolute inset-0 bg-gradient-to-br from-[#7A0E2A] via-[#59091E] to-[#2A0A0E] flex items-center justify-end px-8 sm:px-16">
-              <div className="flex flex-col items-end text-right">
+            <div className="absolute inset-0 bg-gradient-to-br from-[#7A0E2A] via-[#59091E] to-[#2A0A0E] flex items-center justify-end px-8 sm:px-16 overflow-hidden">
+              <img
+                src="/images/kitchen-karahi-fire.png"
+                alt={lang === 'ar' ? 'كراهي على النار العالية' : 'Sizzling karahi wok over high flame'}
+                loading="lazy"
+                referrerPolicy="no-referrer"
+                className="absolute inset-0 w-full h-full object-cover opacity-40 mix-blend-lighten pointer-events-none"
+              />
+              <div className="relative z-10 flex flex-col items-end text-right">
                 <DishVisual
                   item={karahiDish}
                   lang={lang}
@@ -84,9 +91,16 @@ export const SplitKitchenAndReviews: React.FC<SplitKitchenAndReviewsProps> = ({
             {/* Left side layer: FIRE (Tandoor & BBQ) clipped by splitPct */}
             <div
               style={{ clipPath: `inset(0 ${100 - splitPct}% 0 0)` }}
-              className="absolute inset-0 bg-gradient-to-br from-[#3B100A] via-[#7C2D12] to-[#1E1414] flex items-center justify-start px-8 sm:px-16"
+              className="absolute inset-0 bg-gradient-to-br from-[#3B100A] via-[#7C2D12] to-[#1E1414] flex items-center justify-start px-8 sm:px-16 overflow-hidden"
             >
-              <div className="flex flex-col items-start text-left">
+              <img
+                src="/images/bbq-platter-fire.png"
+                alt={lang === 'ar' ? 'مشويات التندور على الفحم' : 'Charcoal BBQ skewers over fire'}
+                loading="lazy"
+                referrerPolicy="no-referrer"
+                className="absolute inset-0 w-full h-full object-cover opacity-50 mix-blend-lighten pointer-events-none"
+              />
+              <div className="relative z-10 flex flex-col items-start text-left">
                 <DishVisual
                   item={grillDish}
                   lang={lang}

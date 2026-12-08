@@ -263,10 +263,21 @@ export const MenuBook: React.FC<MenuBookProps> = ({ lang, onAddToTable }) => {
   const renderRightPage = (spread: BookSpread) => {
     if (spread.type === 'cover') {
       return (
-        <div className="h-full bg-[#7A0E2A] text-[#F3E6D3] p-8 flex flex-col items-center justify-between relative overflow-hidden border-l border-[#F5C518]/20">
+        <div className="h-full bg-[#4B0919] text-[#F3E6D3] p-8 flex flex-col items-center justify-between relative overflow-hidden border-l border-[#F5C518]/20">
+          <img
+            src="/images/menu-book-cover.png"
+            alt=""
+            aria-hidden="true"
+            className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none"
+          />
+          <div
+            className="absolute inset-0 bg-gradient-to-b from-black/25 via-black/15 to-black/35 pointer-events-none"
+            aria-hidden="true"
+          />
+
           {/* Gold corner ornament */}
-          <div className="w-full flex justify-between items-start">
-            <span className="text-[10px] tracking-[0.25em] uppercase text-[#F5C518]/80">
+          <div className="relative z-10 w-full flex justify-between items-start">
+            <span className="text-[10px] tracking-[0.25em] uppercase text-[#F5C518]/90">
               IRFAN KITCHEN
             </span>
             <div className="w-12 h-12 rounded-full border-2 border-[#F5C518]/60 bg-[#B0123F] flex items-center justify-center rotate-[-8deg] shadow-md">
@@ -274,17 +285,19 @@ export const MenuBook: React.FC<MenuBookProps> = ({ lang, onAddToTable }) => {
             </div>
           </div>
 
-          <div className="text-center my-auto space-y-4">
+          <div className="relative z-10 text-center my-auto space-y-4">
             <div className="inline-block scale-125 mb-2">
               <IrfanLogo />
             </div>
-            <p className="font-script text-4xl sm:text-5xl text-[#F5C518]">
+            <p className="font-script text-4xl sm:text-5xl text-[#F5C518] drop-shadow-sm">
               {lang === 'ar' ? 'قائمة الطعام' : 'The Menu'}
             </p>
-            <p className="font-urdu text-2xl text-[#F3E6D3]/90">مطعم عرفان باكستاني</p>
+            <p className="font-urdu text-2xl text-[#F3E6D3]/95 drop-shadow-sm">
+              مطعم عرفان باكستاني
+            </p>
           </div>
 
-          <div className="w-full border-t border-[#F5C518]/25 pt-4 flex justify-between text-[11px] text-[#F3E6D3]/70">
+          <div className="relative z-10 w-full border-t border-[#F5C518]/30 pt-4 flex justify-between text-[11px] text-[#F3E6D3]/80">
             <span>RIFFA EAST</span>
             <span>BHD MENU</span>
           </div>
