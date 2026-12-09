@@ -49,28 +49,37 @@ export const BookATable: React.FC<BookATableProps> = ({ lang, tableItems }) => {
 
   const seatingOptions = [
     {
-      id: 'ground',
+      id: 'ground' as const,
       labelEn: 'Ground floor',
       labelAr: 'الطابق الأرضي',
+      shortEn: 'Ground floor',
+      shortAr: 'الطابق الأرضي',
       photo: SITE_DATA.photos.breakfastGuests,
     },
     {
-      id: 'family',
+      id: 'family' as const,
       labelEn: 'Family hall (upstairs)',
       labelAr: 'صالة العائلات (الطابق العلوي)',
+      shortEn: 'Family hall',
+      shortAr: 'صالة العائلات',
       photo: SITE_DATA.photos.interior,
     },
     {
-      id: 'outdoor',
+      id: 'outdoor' as const,
       labelEn: 'Outdoor seating',
       labelAr: 'الجلسات الخارجية',
+      shortEn: 'Outdoor seating',
+      shortAr: 'الجلسات الخارجية',
       photo: SITE_DATA.photos.teamFront,
     },
   ];
 
   const [selectedDateIdx, setSelectedDateIdx] = useState(0);
   const [selectedTime, setSelectedTime] = useState('8:00 PM');
-  const [selectedSeating, setSelectedSeating] = useState(seatingOptions[1].id);
+  const [selectedSeating, setSelectedSeating] = useState<'ground' | 'family' | 'outdoor'>(
+    seatingOptions[1].id
+  );
+  const [selectedTable, setSelectedTable] = useState<number | null>(null);
   const [guests, setGuests] = useState(4);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -79,12 +88,14 @@ export const BookATable: React.FC<BookATableProps> = ({ lang, tableItems }) => {
   const chosenDate = dates[selectedDateIdx] ?? dates[0];
   const chosenSeatingObj =
     seatingOptions.find((s) => s.id === selectedSeating) ?? seatingOptions[0];
+  const areaTables = SITE_DATA.bookingTableRanges[selectedSeating] ?? [];
 
   const bookingUrl = buildBookingWhatsAppUrl({
     dateLabel: chosenDate.fullLabel,
     time: selectedTime,
     guests,
     seating: chosenSeatingObj.labelEn,
+    tableNumber: selectedTable,
     name,
     phone,
     preOrderItems: includePreOrder ? tableItems : [],
@@ -147,7 +158,12 @@ export const BookATable: React.FC<BookATableProps> = ({ lang, tableItems }) => {
                       {lang === 'ar' ? 'المكان' : 'SEATING'}
                     </span>
                     <span className="font-bold text-[#7A0E2A]">
-                      {lang === 'ar' ? chosenSeatingObj.labelAr : chosenSeatingObj.labelEn}
+                      {lang === 'ar' ? chosenSeatingObj.shortAr : chosenSeatingObj.shortEn}
+                      {selectedTable !== null
+                        ? lang === 'ar'
+                          ? ` · طاولة ${selectedTable}`
+                          : ` · Table ${selectedTable}`
+                        : ''}
                     </span>
                   </div>
                 </div>
@@ -235,7 +251,10 @@ export const BookATable: React.FC<BookATableProps> = ({ lang, tableItems }) => {
                     <button
                       key={opt.id}
                       type="button"
-                      onClick={() => setSelectedSeating(opt.id)}
+                      onClick={() => {
+                        setSelectedSeating(opt.id);
+                        setSelectedTable(null);
+                      }}
                       className={`rounded-2xl p-2.5 flex items-center gap-3 text-left rtl:text-right border transition-all cursor-pointer ${
                         active
                           ? 'bg-[#F5C518] text-[#1E1414] border-[#F5C518]'
@@ -255,6 +274,56 @@ export const BookATable: React.FC<BookATableProps> = ({ lang, tableItems }) => {
                     </button>
                   );
                 })}
+              </div>
+
+              {/* Optional table number selector for chosen seating area */}
+              <div className="mt-4 rounded-2xl bg-[#2A0A0E]/45 border border-[#F3E6D3]/15 p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#F3E6D3]/90">
+                    {lang === 'ar'
+                      ? 'اختر رقم الطاولة (اختياري)'
+                      : 'Choose your table (optional)'}
+                  </p>
+                  {selectedTable !== null && (
+                    <span className="text-xs font-bold text-[#F5C518] tabular-nums">
+                      {lang === 'ar' ? `طاولة ${selectedTable}` : `Table ${selectedTable}`}
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedTable(null)}
+                    aria-pressed={selectedTable === null}
+                    className={`px-3.5 h-9 rounded-full text-xs font-bold border transition-all cursor-pointer ${
+                      selectedTable === null
+                        ? 'bg-[#F5C518] text-[#1E1414] border-[#F5C518] shadow-sm'
+                        : 'bg-[#F3E6D3] text-[#7A0E2A] border-[#7A0E2A] hover:border-[#F5C518]'
+                    }`}
+                  >
+                    {lang === 'ar' ? 'بدون تفضيل' : 'No preference'}
+                  </button>
+
+                  {areaTables.map((num) => {
+                    const active = selectedTable === num;
+                    return (
+                      <button
+                        key={num}
+                        type="button"
+                        onClick={() => setSelectedTable(num)}
+                        aria-pressed={active}
+                        className={`w-9 h-9 rounded-full text-xs font-bold tabular-nums border transition-all cursor-pointer flex items-center justify-center ${
+                          active
+                            ? 'bg-[#F5C518] text-[#1E1414] border-[#F5C518] shadow-sm scale-105'
+                            : 'bg-[#F3E6D3] text-[#7A0E2A] border-[#7A0E2A] hover:border-[#F5C518]'
+                        }`}
+                      >
+                        {num}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
 

@@ -45,6 +45,30 @@ export interface SiteConfig {
     breakfastGuests: string;
     teamFront: string;
   };
+  delivery: {
+    minimumOrderBhd: number;
+    restaurantCoords: {
+      lat: number;
+      lng: number;
+    };
+    nearRadiusKm: number;
+    nearChargeBhd: number;
+    farChargeBhd: number;
+    mobileDigitsLength: number;
+    buildingMaxDigits: number;
+    roadMaxDigits: number;
+    blockDigitsLength: number;
+    areas: {
+      nameEn: string;
+      nameAr: string;
+      near: boolean;
+    }[];
+  };
+  bookingTableRanges: {
+    ground: number[];
+    family: number[];
+    outdoor: number[];
+  };
 }
 
 export const SITE_DATA: SiteConfig = {
@@ -202,5 +226,70 @@ export const SITE_DATA: SiteConfig = {
     interior: '/images/interior-dining-hall.jpg',
     breakfastGuests: '/images/breakfast-guests-dining.jpg',
     teamFront: '/images/restaurant-front-team.jpg',
+  },
+  delivery: {
+    minimumOrderBhd: 5.0,
+    restaurantCoords: {
+      lat: 26.11606,
+      lng: 50.57406,
+    },
+    nearRadiusKm: 5,
+    nearChargeBhd: 0.5,
+    farChargeBhd: 1.0,
+    mobileDigitsLength: 8,
+    buildingMaxDigits: 4,
+    roadMaxDigits: 4,
+    blockDigitsLength: 3,
+    areas: [
+      { nameEn: 'Riffa East', nameAr: 'الرفاع الشرقي', near: true },
+      { nameEn: 'Riffa West', nameAr: 'الرفاع الغربي', near: true },
+      { nameEn: 'Hajiyat', nameAr: 'حجيات', near: true },
+      { nameEn: 'Bu Kowarah', nameAr: 'بوكوارة', near: true },
+      { nameEn: 'Al Hunainiyah', nameAr: 'الحنينية', near: true },
+      { nameEn: 'Al Bahair', nameAr: 'البحير', near: true },
+      { nameEn: 'Al Mazrowiah', nameAr: 'المزروعية', near: true },
+      { nameEn: 'Nuwaidrat', nameAr: 'النويدرات', near: true },
+      { nameEn: 'Sanad', nameAr: 'سند', near: true },
+      { nameEn: 'Awali', nameAr: 'عوالي', near: true },
+      { nameEn: 'Eker', nameAr: 'العكر', near: true },
+      { nameEn: "Ma'ameer", nameAr: 'المعامير', near: true },
+      { nameEn: 'Jurdab', nameAr: 'جرداب', near: false },
+      { nameEn: 'Isa Town', nameAr: 'مدينة عيسى', near: false },
+      { nameEn: 'Wadi Al Sail', nameAr: 'وادي السيل', near: false },
+      { nameEn: 'Sitra', nameAr: 'سترة', near: false },
+      { nameEn: 'Hamad Town', nameAr: 'مدينة حمد', near: false },
+      { nameEn: "A'ali", nameAr: 'عالي', near: false },
+      { nameEn: 'Askar', nameAr: 'عسكر', near: false },
+      { nameEn: 'Tubli', nameAr: 'توبلي', near: false },
+      { nameEn: 'Salmabad', nameAr: 'سلماباد', near: false },
+      { nameEn: 'Buri', nameAr: 'بوري', near: false },
+      { nameEn: 'Al Lawzi', nameAr: 'اللوزي', near: false },
+      { nameEn: 'Dar Kulaib', nameAr: 'دار كليب', near: false },
+      { nameEn: 'Zallaq', nameAr: 'الزلاق', near: false },
+      { nameEn: 'Jaw', nameAr: 'جو', near: false },
+      { nameEn: 'Manama', nameAr: 'المنامة', near: false },
+      { nameEn: 'Juffair', nameAr: 'الجفير', near: false },
+      { nameEn: 'Adliya', nameAr: 'العدلية', near: false },
+      { nameEn: 'Gudaibiya', nameAr: 'القضيبية', near: false },
+      { nameEn: 'Hoora', nameAr: 'الحورة', near: false },
+      { nameEn: 'Seef', nameAr: 'السيف', near: false },
+      { nameEn: 'Sanabis', nameAr: 'السنابس', near: false },
+      { nameEn: 'Muharraq', nameAr: 'المحرق', near: false },
+      { nameEn: 'Busaiteen', nameAr: 'البسيتين', near: false },
+      { nameEn: 'Hidd', nameAr: 'الحد', near: false },
+      { nameEn: 'Arad', nameAr: 'عراد', near: false },
+      { nameEn: 'Galali', nameAr: 'قلالي', near: false },
+      { nameEn: 'Amwaj', nameAr: 'جزر أمواج', near: false },
+      { nameEn: 'Saar', nameAr: 'سار', near: false },
+      { nameEn: 'Budaiya', nameAr: 'البديع', near: false },
+      { nameEn: 'Janabiya', nameAr: 'الجنبية', near: false },
+      { nameEn: 'Diyar Al Muharraq', nameAr: 'ديار المحرق', near: false },
+      { nameEn: 'Other', nameAr: 'منطقة أخرى', near: false },
+    ],
+  },
+  bookingTableRanges: {
+    ground: [1, 2, 3, 4, 5, 6, 7, 8],
+    family: [9, 10, 11, 12, 13, 14, 15, 16],
+    outdoor: [17, 18, 19, 20],
   },
 };

@@ -238,6 +238,11 @@ export const DrinksAndOffers: React.FC<DrinksAndOffersProps> = ({
                   </p>
                 </motion.div>
               </AnimatePresence>
+              <p className="mt-3 text-xs font-semibold text-[#F5C518] tabular-nums">
+                {lang === 'ar'
+                  ? `الحد الأدنى للطلب للتوصيل ${SITE_DATA.delivery.minimumOrderBhd.toFixed(3)} د.ب`
+                  : `Minimum order for delivery BHD ${SITE_DATA.delivery.minimumOrderBhd.toFixed(3)}`}
+              </p>
             </div>
 
             <div className="flex flex-col sm:flex-row lg:flex-col items-start sm:items-center lg:items-end gap-4 shrink-0">

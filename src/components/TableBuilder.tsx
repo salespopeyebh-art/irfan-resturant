@@ -3,8 +3,13 @@ import { motion, AnimatePresence } from 'motion/react';
 import {
   ArrowRight,
   Check,
+  ChevronDown,
+  LocateFixed,
+  MapPin,
   Minus,
+  Pencil,
   Plus,
+  Search,
   ShoppingBag,
   Trash2,
   X,
@@ -16,8 +21,17 @@ import {
   MENU_ITEMS,
   MenuItem,
 } from '../data/menu';
-import { Language } from '../data/site';
-import { buildOrderWhatsAppUrl, formatPrice } from '../utils/formatters';
+import { Language, SITE_DATA } from '../data/site';
+import {
+  buildGoogleMapsPinUrl,
+  buildOrderWhatsAppUrl,
+  computeDeliveryFee,
+  DeliveryAddress,
+  DeliveryFieldKey,
+  DeliveryPaymentMethod,
+  formatPrice,
+  validateDeliveryAddress,
+} from '../utils/formatters';
 import { DishVisual } from './BrandMark';
 
 export interface TableOrderItem {
@@ -56,6 +70,10 @@ interface TableBuilderProps {
   onChangeCustomerName: (val: string) => void;
   customerPhone: string;
   onChangeCustomerPhone: (val: string) => void;
+  deliveryAddress: DeliveryAddress;
+  onChangeDeliveryAddress: React.Dispatch<React.SetStateAction<DeliveryAddress>>;
+  paymentMethod: DeliveryPaymentMethod;
+  onChangePaymentMethod: (method: DeliveryPaymentMethod) => void;
   onOpenLightbox: (item: MenuItem, rect: DOMRect) => void;
 }
 
@@ -81,12 +99,28 @@ export const TableBuilder: React.FC<TableBuilderProps> = ({
   onChangeCustomerName,
   customerPhone,
   onChangeCustomerPhone,
+  deliveryAddress,
+  onChangeDeliveryAddress,
+  paymentMethod,
+  onChangePaymentMethod,
   onOpenLightbox,
 }) => {
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const [flyingOrbs, setFlyingOrbs] = useState<FlyingOrb[]>([]);
   const [tableError, setTableError] = useState(false);
   const [isShaking, setIsShaking] = useState(false);
+
+  // Delivery UI states (shared across desktop receipt card and mobile bottom sheet)
+  const [isEditingAddress, setIsEditingAddress] = useState<boolean>(
+    () => !validateDeliveryAddress(deliveryAddress, 'en').isComplete
+  );
+  const [touchedFields, setTouchedFields] = useState<
+    Partial<Record<DeliveryFieldKey, boolean>>
+  >({});
+  const [areaDropdownOpen, setAreaDropdownOpen] = useState(false);
+  const [areaSearch, setAreaSearch] = useState('');
+  const [gpsStatus, setGpsStatus] = useState<'idle' | 'loading' | 'error'>('idle');
+  const [gpsErrorMsg, setGpsErrorMsg] = useState('');
 
   const tableSurfaceRef = useRef<HTMLDivElement>(null);
   const shakeTimerRef = useRef<number | null>(null);
@@ -107,6 +141,64 @@ export const TableBuilder: React.FC<TableBuilderProps> = ({
     shakeTimerRef.current = window.setTimeout(() => {
       setIsShaking(false);
     }, 460);
+  };
+
+  const markFieldTouched = (field: DeliveryFieldKey) => {
+    setTouchedFields((prev) => (prev[field] ? prev : { ...prev, [field]: true }));
+  };
+
+  const markAllDeliveryFieldsTouched = () => {
+    setTouchedFields({
+      fullName: true,
+      mobile: true,
+      houseFlat: true,
+      building: true,
+      road: true,
+      block: true,
+      area: true,
+    });
+  };
+
+  const handleUseCurrentLocation = () => {
+    if (!navigator.geolocation) {
+      setGpsStatus('error');
+      setGpsErrorMsg(
+        lang === 'ar'
+          ? 'تحديد الموقع غير مدعوم في هذا المتصفح'
+          : 'Location is not supported in this browser'
+      );
+      return;
+    }
+    setGpsStatus('loading');
+    setGpsErrorMsg('');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setGpsStatus('idle');
+        setGpsErrorMsg('');
+        onChangeDeliveryAddress((prev) => ({
+          ...prev,
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+        }));
+      },
+      (err) => {
+        setGpsStatus('error');
+        if (err.code === err.PERMISSION_DENIED) {
+          setGpsErrorMsg(
+            lang === 'ar'
+              ? 'تم رفض إذن الموقع. يرجى السماح بالوصول أو اختيار المنطقة أدناه.'
+              : 'Location permission denied. Please allow access or select your area.'
+          );
+        } else {
+          setGpsErrorMsg(
+            lang === 'ar'
+              ? 'تعذر تحديد موقعك حالياً. يمكنك اختيار المنطقة يدوياً.'
+              : 'Could not get your location right now. Please select your area.'
+          );
+        }
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+    );
   };
 
   const filteredDishes = useMemo(
@@ -183,6 +275,42 @@ export const TableBuilder: React.FC<TableBuilderProps> = ({
     ];
   }, []);
 
+  const deliveryValidation = useMemo(
+    () => validateDeliveryAddress(deliveryAddress, lang),
+    [deliveryAddress, lang]
+  );
+
+  const deliveryFeeEstimate = useMemo(
+    () => computeDeliveryFee(deliveryAddress),
+    [deliveryAddress]
+  );
+
+  const filteredAreas = useMemo(() => {
+    const q = areaSearch.trim().toLowerCase();
+    if (!q) return SITE_DATA.delivery.areas;
+    return SITE_DATA.delivery.areas.filter(
+      (a) =>
+        a.nameEn.toLowerCase().includes(q) || a.nameAr.includes(areaSearch.trim())
+    );
+  }, [areaSearch]);
+
+  const selectedAreaObj = useMemo(
+    () => SITE_DATA.delivery.areas.find((a) => a.nameEn === deliveryAddress.area),
+    [deliveryAddress.area]
+  );
+
+  const minOrderBhd = SITE_DATA.delivery.minimumOrderBhd;
+  const subtotalFils = Math.round(totalPrice * 1000);
+  const minOrderFils = Math.round(minOrderBhd * 1000);
+  const meetsDeliveryMinimum = subtotalFils >= minOrderFils;
+  const remainingForDeliveryBhd = Math.max(0, (minOrderFils - subtotalFils) / 1000);
+  const deliveryProgressPct = Math.min(100, Math.round((subtotalFils / minOrderFils) * 100));
+
+  const grandTotal =
+    orderType === 'Delivery'
+      ? totalPrice + (deliveryFeeEstimate.feeBhd ?? 0)
+      : totalPrice;
+
   const whatsappUrl = buildOrderWhatsAppUrl({
     orderId: orderNumber,
     orderType,
@@ -193,10 +321,18 @@ export const TableBuilder: React.FC<TableBuilderProps> = ({
     items: tableItems,
     total: totalPrice,
     hasAskUsItems,
+    deliveryAddress: orderType === 'Delivery' ? deliveryAddress : undefined,
+    deliveryFeeEstimate: orderType === 'Delivery' ? deliveryFeeEstimate : undefined,
+    paymentMethod: orderType === 'Delivery' ? paymentMethod : undefined,
   });
 
   const canSendWhatsApp =
-    tableItems.length > 0 && (orderType !== 'Dine-in' || tableNumber !== null);
+    tableItems.length > 0 &&
+    (orderType === 'Dine-in'
+      ? tableNumber !== null
+      : orderType === 'Delivery'
+        ? meetsDeliveryMinimum && deliveryValidation.isComplete
+        : true);
 
   // Receipt component shared by desktop sticky card and mobile bottom sheet
   const ReceiptContent = (
@@ -242,6 +378,11 @@ export const TableBuilder: React.FC<TableBuilderProps> = ({
                   if (mode !== 'Dine-in') {
                     onSelectTableNumber(null);
                     setTableError(false);
+                  }
+                  if (mode === 'Delivery') {
+                    setIsEditingAddress(!deliveryValidation.isComplete);
+                  } else {
+                    setAreaDropdownOpen(false);
                   }
                 }}
                 className={`py-1.5 px-2 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
@@ -408,46 +549,659 @@ export const TableBuilder: React.FC<TableBuilderProps> = ({
           </div>
         )}
 
-        {/* Customer inputs */}
-        <div className="grid grid-cols-2 gap-2 pt-1">
-          <input
-            type="text"
-            value={customerName}
-            onChange={(e) => onChangeCustomerName(e.target.value)}
-            placeholder={lang === 'ar' ? 'الاسم' : 'Your name'}
-            className="px-3 py-2 rounded-xl border border-[#7A0E2A]/15 bg-[#FBF7F2] text-xs focus:outline-2 focus:outline-[#7A0E2A]"
-          />
-          <input
-            type="tel"
-            value={customerPhone}
-            onChange={(e) => onChangeCustomerPhone(e.target.value)}
-            placeholder={lang === 'ar' ? 'الهاتف (+973)' : 'Phone (+973)'}
-            className="px-3 py-2 rounded-xl border border-[#7A0E2A]/15 bg-[#FBF7F2] text-xs focus:outline-2 focus:outline-[#7A0E2A]"
-          />
-        </div>
+        {/* Customer inputs (Dine-in / Takeaway) OR Bahrain Delivery Address + Payment */}
+        {orderType !== 'Delivery' ? (
+          <div className="grid grid-cols-2 gap-2 pt-1">
+            <input
+              type="text"
+              value={customerName}
+              onChange={(e) => onChangeCustomerName(e.target.value)}
+              placeholder={lang === 'ar' ? 'الاسم' : 'Your name'}
+              className="min-w-0 px-3 py-2 rounded-xl border border-[#7A0E2A]/15 bg-[#FBF7F2] text-xs focus:outline-2 focus:outline-[#7A0E2A]"
+            />
+            <input
+              type="tel"
+              value={customerPhone}
+              onChange={(e) => onChangeCustomerPhone(e.target.value)}
+              placeholder={lang === 'ar' ? 'الهاتف (+973)' : 'Phone (+973)'}
+              className="min-w-0 px-3 py-2 rounded-xl border border-[#7A0E2A]/15 bg-[#FBF7F2] text-xs focus:outline-2 focus:outline-[#7A0E2A]"
+            />
+          </div>
+        ) : (
+          <div className="space-y-3 pt-1">
+            {/* Delivery minimum order progress bar */}
+            <div
+              className={`rounded-2xl p-3 border ${
+                meetsDeliveryMinimum
+                  ? 'bg-emerald-50 border-emerald-200'
+                  : 'bg-[#FBF7F2] border-[#7A0E2A]/15'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <span
+                  className={`text-[11px] font-bold leading-snug ${
+                    meetsDeliveryMinimum ? 'text-emerald-700' : 'text-[#7A0E2A]'
+                  }`}
+                >
+                  {meetsDeliveryMinimum
+                    ? lang === 'ar'
+                      ? 'التوصيل متاح ✓'
+                      : 'Delivery available ✓'
+                    : lang === 'ar'
+                      ? `أضف ${remainingForDeliveryBhd.toFixed(3)} د.ب للتوصيل (الحد الأدنى للطلب ${minOrderBhd.toFixed(3)} د.ب)`
+                      : `Add BHD ${remainingForDeliveryBhd.toFixed(3)} more for delivery (minimum order BHD ${minOrderBhd.toFixed(3)})`}
+                </span>
+              </div>
 
-        {/* Total */}
-        <div className="flex items-baseline justify-between border-t border-[#7A0E2A]/15 pt-3">
-          <span className="text-xs font-bold uppercase tracking-wider text-[#7A6A62]">
-            {lang === 'ar' ? 'الإجمالي' : 'TOTAL'}
-          </span>
-          <div className="text-right rtl:text-left">
-            <span className="font-display text-3xl text-[#7A0E2A] tabular-nums">
-              {formatPrice(totalPrice, lang)}
+              <div className="w-full h-2 rounded-full bg-[#7A0E2A]/10 overflow-hidden">
+                <div
+                  className={`h-full rounded-full transition-all duration-300 ${
+                    meetsDeliveryMinimum ? 'bg-emerald-600' : 'bg-[#F5C518]'
+                  }`}
+                  style={{ width: `${deliveryProgressPct}%` }}
+                />
+              </div>
+
+              {!meetsDeliveryMinimum && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onChangeOrderType('Takeaway');
+                    setAreaDropdownOpen(false);
+                  }}
+                  className="mt-2 inline-flex items-center gap-1 text-[11px] font-bold text-[#7A0E2A] underline underline-offset-2 hover:text-[#B0123F] cursor-pointer"
+                >
+                  <span>
+                    {lang === 'ar' ? 'التحويل إلى سفري' : 'Switch to Takeaway'}
+                  </span>
+                </button>
+              )}
+            </div>
+
+            {/* Bahrain Delivery Address (Saved Summary or Editable Form) */}
+            <div className="rounded-2xl bg-[#FBF7F2] border border-[#7A0E2A]/15 p-3 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-[#7A0E2A]">
+                  {lang === 'ar' ? 'عنوان التوصيل (البحرين)' : 'Delivery address'}
+                </span>
+                {deliveryValidation.isComplete && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsEditingAddress((v) => !v);
+                      setAreaDropdownOpen(false);
+                    }}
+                    className="inline-flex items-center gap-1 text-[11px] font-bold text-[#B0123F] hover:underline cursor-pointer"
+                  >
+                    <Pencil className="w-3 h-3" />
+                    <span>
+                      {isEditingAddress
+                        ? lang === 'ar'
+                          ? 'عرض الملخص'
+                          : 'Done'
+                        : lang === 'ar'
+                          ? 'تغيير العنوان'
+                          : 'Change address'}
+                    </span>
+                  </button>
+                )}
+              </div>
+
+              {!isEditingAddress && deliveryValidation.isComplete ? (
+                <div className="text-xs text-[#1E1414] space-y-1 bg-white rounded-xl p-2.5 border border-[#7A0E2A]/10">
+                  <p className="font-bold">
+                    {deliveryAddress.fullName} ·{' '}
+                    <span dir="ltr" className="tabular-nums">
+                      +973 {deliveryAddress.mobile}
+                    </span>
+                  </p>
+                  <p className="text-[#7A6A62] leading-relaxed">
+                    {lang === 'ar'
+                      ? `منزل/شقة ${deliveryAddress.houseFlat}، مبنى ${deliveryAddress.building}، طريق ${deliveryAddress.road}، مجمع ${deliveryAddress.block}، ${selectedAreaObj?.nameAr ?? deliveryAddress.area}`
+                      : `House/Flat ${deliveryAddress.houseFlat}, Building ${deliveryAddress.building}, Road ${deliveryAddress.road}, Block ${deliveryAddress.block}, ${deliveryAddress.area}`}
+                  </p>
+                  {deliveryAddress.directions.trim() && (
+                    <p className="text-[11px] text-[#7A6A62] italic">
+                      {deliveryAddress.directions}
+                    </p>
+                  )}
+                  {deliveryAddress.lat !== null &&
+                    deliveryAddress.lng !== null &&
+                    deliveryFeeEstimate.distanceKm !== null && (
+                      <div className="flex items-center justify-between gap-2 pt-1">
+                        <a
+                          href={buildGoogleMapsPinUrl(
+                            deliveryAddress.lat,
+                            deliveryAddress.lng
+                          )}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 hover:underline"
+                        >
+                          <MapPin className="w-3 h-3" />
+                          <span>
+                            {lang === 'ar'
+                              ? `الموقع محدد (${deliveryFeeEstimate.distanceKm.toFixed(1)} كم)`
+                              : `Location pinned (${deliveryFeeEstimate.distanceKm.toFixed(1)} km)`}
+                          </span>
+                        </a>
+                      </div>
+                    )}
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {/* Full name */}
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[#7A6A62] mb-1">
+                      {lang === 'ar' ? 'الاسم الكامل *' : 'Full name *'}
+                    </label>
+                    <input
+                      type="text"
+                      value={deliveryAddress.fullName}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        onChangeDeliveryAddress((prev) => ({
+                          ...prev,
+                          fullName: val,
+                        }));
+                      }}
+                      onBlur={() => markFieldTouched('fullName')}
+                      placeholder={lang === 'ar' ? 'مثال: أحمد علي' : 'e.g. Ahmed Ali'}
+                      className={`w-full px-3 py-2 rounded-xl border bg-white text-xs focus:outline-2 focus:outline-[#7A0E2A] ${
+                        touchedFields.fullName && deliveryValidation.errors.fullName
+                          ? 'border-red-500'
+                          : 'border-[#7A0E2A]/15'
+                      }`}
+                    />
+                    {touchedFields.fullName && deliveryValidation.errors.fullName && (
+                      <p className="text-[11px] font-semibold text-red-600 mt-1">
+                        {deliveryValidation.errors.fullName}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Mobile number (+973 + 8 digits) */}
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[#7A6A62] mb-1">
+                      {lang === 'ar' ? 'رقم الهاتف *' : 'Mobile number *'}
+                    </label>
+                    <div
+                      dir="ltr"
+                      className={`flex items-center rounded-xl border bg-white overflow-hidden focus-within:outline-2 focus-within:outline-[#7A0E2A] ${
+                        touchedFields.mobile && deliveryValidation.errors.mobile
+                          ? 'border-red-500'
+                          : 'border-[#7A0E2A]/15'
+                      }`}
+                    >
+                      <span className="px-2.5 py-2 bg-[#F3E6D3]/60 border-r border-[#7A0E2A]/15 text-xs font-bold text-[#7A0E2A] tabular-nums shrink-0">
+                        +973
+                      </span>
+                      <input
+                        type="tel"
+                        inputMode="numeric"
+                        maxLength={SITE_DATA.delivery.mobileDigitsLength}
+                        value={deliveryAddress.mobile}
+                        onChange={(e) => {
+                          const digits = e.target.value
+                            .replace(/\D/g, '')
+                            .slice(0, SITE_DATA.delivery.mobileDigitsLength);
+                          onChangeDeliveryAddress((prev) => ({
+                            ...prev,
+                            mobile: digits,
+                          }));
+                        }}
+                        onBlur={() => markFieldTouched('mobile')}
+                        placeholder="33891776"
+                        className="w-full min-w-0 px-2.5 py-2 text-xs bg-transparent focus:outline-none tabular-nums"
+                      />
+                    </div>
+                    {touchedFields.mobile && deliveryValidation.errors.mobile && (
+                      <p className="text-[11px] font-semibold text-red-600 mt-1">
+                        {deliveryValidation.errors.mobile}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* House / Flat & Building */}
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="min-w-0">
+                      <label className="block text-[11px] font-semibold text-[#7A6A62] mb-1 truncate">
+                        {lang === 'ar' ? 'رقم المنزل/الشقة *' : 'House / Flat *'}
+                      </label>
+                      <input
+                        type="text"
+                        value={deliveryAddress.houseFlat}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          onChangeDeliveryAddress((prev) => ({
+                            ...prev,
+                            houseFlat: val,
+                          }));
+                        }}
+                        onBlur={() => markFieldTouched('houseFlat')}
+                        placeholder={lang === 'ar' ? '12 / شقة 4' : 'e.g. 12 / Flat 4'}
+                        className={`w-full px-2.5 py-2 rounded-xl border bg-white text-xs focus:outline-2 focus:outline-[#7A0E2A] ${
+                          touchedFields.houseFlat && deliveryValidation.errors.houseFlat
+                            ? 'border-red-500'
+                            : 'border-[#7A0E2A]/15'
+                        }`}
+                      />
+                      {touchedFields.houseFlat && deliveryValidation.errors.houseFlat && (
+                        <p className="text-[11px] font-semibold text-red-600 mt-1">
+                          {deliveryValidation.errors.houseFlat}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="min-w-0">
+                      <label className="block text-[11px] font-semibold text-[#7A6A62] mb-1 truncate">
+                        {lang === 'ar' ? 'رقم المبنى *' : 'Building *'}
+                      </label>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={SITE_DATA.delivery.buildingMaxDigits}
+                        value={deliveryAddress.building}
+                        onChange={(e) => {
+                          const digits = e.target.value
+                            .replace(/\D/g, '')
+                            .slice(0, SITE_DATA.delivery.buildingMaxDigits);
+                          onChangeDeliveryAddress((prev) => ({
+                            ...prev,
+                            building: digits,
+                          }));
+                        }}
+                        onBlur={() => markFieldTouched('building')}
+                        placeholder="423"
+                        className={`w-full px-2.5 py-2 rounded-xl border bg-white text-xs tabular-nums focus:outline-2 focus:outline-[#7A0E2A] ${
+                          touchedFields.building && deliveryValidation.errors.building
+                            ? 'border-red-500'
+                            : 'border-[#7A0E2A]/15'
+                        }`}
+                      />
+                      {touchedFields.building && deliveryValidation.errors.building && (
+                        <p className="text-[11px] font-semibold text-red-600 mt-1">
+                          {deliveryValidation.errors.building}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Road & Block */}
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="min-w-0">
+                      <label className="block text-[11px] font-semibold text-[#7A6A62] mb-1 truncate">
+                        {lang === 'ar' ? 'رقم الطريق *' : 'Road *'}
+                      </label>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={SITE_DATA.delivery.roadMaxDigits}
+                        value={deliveryAddress.road}
+                        onChange={(e) => {
+                          const digits = e.target.value
+                            .replace(/\D/g, '')
+                            .slice(0, SITE_DATA.delivery.roadMaxDigits);
+                          onChangeDeliveryAddress((prev) => ({
+                            ...prev,
+                            road: digits,
+                          }));
+                        }}
+                        onBlur={() => markFieldTouched('road')}
+                        placeholder="83"
+                        className={`w-full px-2.5 py-2 rounded-xl border bg-white text-xs tabular-nums focus:outline-2 focus:outline-[#7A0E2A] ${
+                          touchedFields.road && deliveryValidation.errors.road
+                            ? 'border-red-500'
+                            : 'border-[#7A0E2A]/15'
+                        }`}
+                      />
+                      {touchedFields.road && deliveryValidation.errors.road && (
+                        <p className="text-[11px] font-semibold text-red-600 mt-1">
+                          {deliveryValidation.errors.road}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="min-w-0">
+                      <label className="block text-[11px] font-semibold text-[#7A6A62] mb-1 truncate">
+                        {lang === 'ar' ? 'رقم المجمع *' : 'Block *'}
+                      </label>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={SITE_DATA.delivery.blockDigitsLength}
+                        value={deliveryAddress.block}
+                        onChange={(e) => {
+                          const digits = e.target.value
+                            .replace(/\D/g, '')
+                            .slice(0, SITE_DATA.delivery.blockDigitsLength);
+                          onChangeDeliveryAddress((prev) => ({
+                            ...prev,
+                            block: digits,
+                          }));
+                        }}
+                        onBlur={() => markFieldTouched('block')}
+                        placeholder="907"
+                        className={`w-full px-2.5 py-2 rounded-xl border bg-white text-xs tabular-nums focus:outline-2 focus:outline-[#7A0E2A] ${
+                          touchedFields.block && deliveryValidation.errors.block
+                            ? 'border-red-500'
+                            : 'border-[#7A0E2A]/15'
+                        }`}
+                      />
+                      {touchedFields.block && deliveryValidation.errors.block && (
+                        <p className="text-[11px] font-semibold text-red-600 mt-1">
+                          {deliveryValidation.errors.block}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Area searchable dropdown */}
+                  <div className="relative">
+                    <label className="block text-[11px] font-semibold text-[#7A6A62] mb-1">
+                      {lang === 'ar' ? 'المنطقة *' : 'Area *'}
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAreaDropdownOpen((o) => !o);
+                        markFieldTouched('area');
+                      }}
+                      className={`w-full px-3 py-2 rounded-xl border bg-white text-xs flex items-center justify-between gap-2 cursor-pointer text-left rtl:text-right ${
+                        touchedFields.area && deliveryValidation.errors.area
+                          ? 'border-red-500'
+                          : 'border-[#7A0E2A]/15'
+                      }`}
+                    >
+                      <span
+                        className={
+                          selectedAreaObj ? 'text-[#1E1414] font-semibold' : 'text-[#7A6A62]'
+                        }
+                      >
+                        {selectedAreaObj
+                          ? lang === 'ar'
+                            ? `${selectedAreaObj.nameAr} (${selectedAreaObj.nameEn})`
+                            : selectedAreaObj.nameEn
+                          : lang === 'ar'
+                            ? 'اختر المنطقة'
+                            : 'Select area'}
+                      </span>
+                      <ChevronDown
+                        className={`w-3.5 h-3.5 text-[#7A0E2A] shrink-0 transition-transform ${
+                          areaDropdownOpen ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+
+                    {areaDropdownOpen && (
+                      <div className="mt-1.5 rounded-xl border border-[#7A0E2A]/20 bg-white shadow-lg overflow-hidden z-20">
+                        <div className="flex items-center gap-1.5 px-2.5 py-2 border-b border-[#7A0E2A]/10 bg-[#FBF7F2]">
+                          <Search className="w-3.5 h-3.5 text-[#7A6A62] shrink-0" />
+                          <input
+                            type="text"
+                            value={areaSearch}
+                            onChange={(e) => setAreaSearch(e.target.value)}
+                            placeholder={
+                              lang === 'ar' ? 'ابحث عن المنطقة...' : 'Search area...'
+                            }
+                            className="w-full min-w-0 text-xs bg-transparent focus:outline-none"
+                          />
+                          {areaSearch && (
+                            <button
+                              type="button"
+                              onClick={() => setAreaSearch('')}
+                              className="text-[#7A6A62] hover:text-[#1E1414] cursor-pointer"
+                              aria-label="Clear search"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          )}
+                        </div>
+                        <div className="max-h-40 overflow-y-auto divide-y divide-[#7A0E2A]/5">
+                          {filteredAreas.length === 0 ? (
+                            <p className="px-3 py-2 text-xs text-[#7A6A62] text-center">
+                              {lang === 'ar' ? 'لا توجد نتائج' : 'No matching area'}
+                            </p>
+                          ) : (
+                            filteredAreas.map((area) => {
+                              const isChosen = deliveryAddress.area === area.nameEn;
+                              return (
+                                <button
+                                  key={area.nameEn}
+                                  type="button"
+                                  onClick={() => {
+                                    onChangeDeliveryAddress((prev) => ({
+                                      ...prev,
+                                      area: area.nameEn,
+                                    }));
+                                    markFieldTouched('area');
+                                    setAreaDropdownOpen(false);
+                                    setAreaSearch('');
+                                  }}
+                                  className={`w-full px-3 py-2 text-xs flex items-center justify-between gap-2 text-left rtl:text-right cursor-pointer transition-colors ${
+                                    isChosen
+                                      ? 'bg-[#F5C518]/30 font-bold text-[#7A0E2A]'
+                                      : 'hover:bg-[#F3E6D3]/60 text-[#1E1414]'
+                                  }`}
+                                >
+                                  <span>
+                                    {lang === 'ar' ? area.nameAr : area.nameEn}
+                                  </span>
+                                  <span className="text-[10px] text-[#7A6A62] tabular-nums">
+                                    {formatPrice(
+                                      area.near
+                                        ? SITE_DATA.delivery.nearChargeBhd
+                                        : SITE_DATA.delivery.farChargeBhd,
+                                      lang
+                                    )}
+                                  </span>
+                                </button>
+                              );
+                            })
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {touchedFields.area && deliveryValidation.errors.area && (
+                      <p className="text-[11px] font-semibold text-red-600 mt-1">
+                        {deliveryValidation.errors.area}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Extra directions / landmark (optional) */}
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[#7A6A62] mb-1">
+                      {lang === 'ar'
+                        ? 'ملاحظات إضافية (اختياري)'
+                        : 'Extra directions / landmark (optional)'}
+                    </label>
+                    <input
+                      type="text"
+                      value={deliveryAddress.directions}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        onChangeDeliveryAddress((prev) => ({
+                          ...prev,
+                          directions: val,
+                        }));
+                      }}
+                      placeholder={
+                        lang === 'ar'
+                          ? 'مثال: بالقرب من المسجد، الجرس الثاني'
+                          : 'e.g. Near mosque, grey gate'
+                      }
+                      className="w-full px-3 py-2 rounded-xl border border-[#7A0E2A]/15 bg-white text-xs focus:outline-2 focus:outline-[#7A0E2A]"
+                    />
+                  </div>
+
+                  {/* Use my current location button */}
+                  <div>
+                    <button
+                      type="button"
+                      onClick={handleUseCurrentLocation}
+                      disabled={gpsStatus === 'loading'}
+                      className="w-full py-2 px-3 rounded-xl border border-[#7A0E2A]/25 bg-[#F3E6D3]/65 hover:bg-[#F3E6D3] text-[#7A0E2A] text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
+                    >
+                      <LocateFixed className="w-3.5 h-3.5 shrink-0" />
+                      <span>
+                        {gpsStatus === 'loading'
+                          ? lang === 'ar'
+                            ? 'جاري تحديد موقعك...'
+                            : 'Getting your location...'
+                          : lang === 'ar'
+                            ? 'استخدم موقعي الحالي'
+                            : 'Use my current location'}
+                      </span>
+                    </button>
+
+                    {deliveryAddress.lat !== null &&
+                      deliveryAddress.lng !== null && (
+                        <div className="mt-1.5 flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-[11px]">
+                          <a
+                            href={buildGoogleMapsPinUrl(
+                              deliveryAddress.lat,
+                              deliveryAddress.lng
+                            )}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 font-semibold text-emerald-700 hover:underline truncate"
+                          >
+                            <MapPin className="w-3 h-3 shrink-0" />
+                            <span className="truncate">
+                              {deliveryFeeEstimate.distanceKm !== null
+                                ? lang === 'ar'
+                                  ? `تم حفظ الموقع (${deliveryFeeEstimate.distanceKm.toFixed(1)} كم)`
+                                  : `Location saved (${deliveryFeeEstimate.distanceKm.toFixed(1)} km)`
+                                : lang === 'ar'
+                                  ? 'تم حفظ رابط الخريطة'
+                                  : 'Maps pin saved'}
+                            </span>
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onChangeDeliveryAddress((prev) => ({
+                                ...prev,
+                                lat: null,
+                                lng: null,
+                              }))
+                            }
+                            className="text-[#7A6A62] hover:text-red-600 shrink-0 cursor-pointer"
+                            aria-label="Clear pinned location"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
+                      )}
+
+                    {gpsStatus === 'error' && gpsErrorMsg && (
+                      <p className="text-[11px] font-semibold text-red-600 mt-1">
+                        {gpsErrorMsg}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Payment pills */}
+            <div className="grid grid-cols-2 gap-1.5">
+              {(
+                [
+                  {
+                    value: 'Cash on delivery' as const,
+                    en: 'Cash on delivery',
+                    ar: 'نقداً عند الاستلام',
+                  },
+                  {
+                    value: 'Card on delivery' as const,
+                    en: 'Card on delivery',
+                    ar: 'بطاقة عند الاستلام',
+                  },
+                ] as const
+              ).map((opt) => {
+                const active = paymentMethod === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => onChangePaymentMethod(opt.value)}
+                    aria-pressed={active}
+                    className={`py-2 px-2.5 rounded-full text-[11px] font-bold border transition-all cursor-pointer text-center ${
+                      active
+                        ? 'bg-[#7A0E2A] text-[#F5C518] border-[#7A0E2A]'
+                        : 'bg-[#FBF7F2] text-[#7A0E2A] border-[#7A0E2A]/25 hover:border-[#7A0E2A]'
+                    }`}
+                  >
+                    {lang === 'ar' ? opt.ar : opt.en}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Total breakdown */}
+        <div className="border-t border-[#7A0E2A]/15 pt-3 space-y-1.5">
+          {orderType === 'Delivery' && (
+            <>
+              <div className="flex items-center justify-between text-xs text-[#7A6A62]">
+                <span>{lang === 'ar' ? 'المجموع الفرعي' : 'Subtotal'}</span>
+                <span className="font-semibold text-[#1E1414] tabular-nums">
+                  {formatPrice(totalPrice, lang)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between text-xs text-[#7A6A62]">
+                <span>
+                  {deliveryFeeEstimate.basis === 'gps' &&
+                  deliveryFeeEstimate.distanceKm !== null
+                    ? lang === 'ar'
+                      ? `التوصيل (تقريباً ${deliveryFeeEstimate.distanceKm.toFixed(1)} كم)`
+                      : `Delivery (approx. ${deliveryFeeEstimate.distanceKm.toFixed(1)} km)`
+                    : deliveryAddress.area
+                      ? lang === 'ar'
+                        ? `التوصيل (${selectedAreaObj?.nameAr ?? deliveryAddress.area})`
+                        : `Delivery (${deliveryAddress.area})`
+                      : lang === 'ar'
+                        ? 'رسوم التوصيل'
+                        : 'Delivery fee'}
+                </span>
+                <span className="font-semibold text-[#1E1414] tabular-nums">
+                  {deliveryFeeEstimate.feeBhd !== null
+                    ? formatPrice(deliveryFeeEstimate.feeBhd, lang)
+                    : lang === 'ar'
+                      ? 'اختر المنطقة'
+                      : 'Select area'}
+                </span>
+              </div>
+            </>
+          )}
+
+          <div className="flex items-baseline justify-between pt-1">
+            <span className="text-xs font-bold uppercase tracking-wider text-[#7A6A62]">
+              {lang === 'ar' ? 'الإجمالي' : 'TOTAL'}
             </span>
-            {hasAskUsItems && (
-              <span className="block text-[10px] text-[#7A6A62]">
-                {lang === 'ar' ? '+ أصناف حسب السعر اليومي' : '+ market-price items'}
+            <div className="text-right rtl:text-left">
+              <span className="font-display text-3xl text-[#7A0E2A] tabular-nums">
+                {formatPrice(grandTotal, lang)}
               </span>
-            )}
+              {hasAskUsItems && (
+                <span className="block text-[10px] text-[#7A6A62]">
+                  {lang === 'ar' ? '+ أصناف حسب السعر اليومي' : '+ market-price items'}
+                </span>
+              )}
+            </div>
           </div>
         </div>
 
         {/* WhatsApp CTA */}
         <a
-          href={canSendWhatsApp ? whatsappUrl : '#table-number-required'}
+          href={canSendWhatsApp ? whatsappUrl : '#order-requirements'}
           target={canSendWhatsApp ? '_blank' : undefined}
           rel={canSendWhatsApp ? 'noopener noreferrer' : undefined}
+          aria-disabled={!canSendWhatsApp}
           onClick={(e) => {
             if (tableItems.length === 0) {
               e.preventDefault();
@@ -456,10 +1210,18 @@ export const TableBuilder: React.FC<TableBuilderProps> = ({
             if (orderType === 'Dine-in' && tableNumber === null) {
               e.preventDefault();
               triggerTableValidation();
+              return;
+            }
+            if (orderType === 'Delivery' && (!meetsDeliveryMinimum || !deliveryValidation.isComplete)) {
+              e.preventDefault();
+              if (!deliveryValidation.isComplete) {
+                setIsEditingAddress(true);
+                markAllDeliveryFieldsTouched();
+              }
             }
           }}
           className={`w-full py-3.5 px-5 rounded-full font-bold text-sm flex items-center justify-center gap-2 transition-all ${
-            tableItems.length > 0
+            (orderType === 'Dine-in' ? tableItems.length > 0 : canSendWhatsApp)
               ? 'bg-[#F5C518] text-[#1E1414] hover:bg-[#ffe055] active:scale-[0.98] shadow-md cursor-pointer'
               : 'bg-[#F3E6D3] text-[#7A6A62] cursor-not-allowed'
           }`}
@@ -727,7 +1489,7 @@ export const TableBuilder: React.FC<TableBuilderProps> = ({
           </div>
 
           {/* Right: Sticky YOUR TABLE receipt card (desktop) */}
-          <div className="hidden lg:block lg:col-span-3 lg:sticky lg:top-24">
+          <div className="hidden lg:block lg:col-span-3 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto no-scrollbar rounded-[24px]">
             {ReceiptContent}
           </div>
         </div>

@@ -58,6 +58,11 @@ export const Footer: React.FC<{ lang: Language }> = ({ lang }) => {
               <p className="text-sm text-[#F3E6D3]/90">
                 {lang === 'ar' ? SITE_DATA.hoursAr : SITE_DATA.hoursEn}
               </p>
+              <p className="text-xs font-semibold text-[#F5C518] mt-2 tabular-nums">
+                {lang === 'ar'
+                  ? `الحد الأدنى للطلب للتوصيل ${SITE_DATA.delivery.minimumOrderBhd.toFixed(3)} د.ب`
+                  : `Minimum order for delivery BHD ${SITE_DATA.delivery.minimumOrderBhd.toFixed(3)}`}
+              </p>
             </div>
           </div>
 

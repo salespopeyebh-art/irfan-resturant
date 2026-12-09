@@ -18,12 +18,18 @@ import { DrinksAndOffers } from './components/DrinksAndOffers';
 import { SplitKitchenAndReviews } from './components/SplitKitchenAndReviews';
 import { DishLightbox, LightboxState } from './components/DishLightbox';
 import { Footer } from './components/Footer';
+import {
+  DeliveryAddress,
+  DeliveryPaymentMethod,
+  EMPTY_DELIVERY_ADDRESS,
+} from './utils/formatters';
 
 gsap.registerPlugin(ScrollTrigger);
 
 const STORAGE_LANG_KEY = 'irfan_lang_v1';
 const STORAGE_TABLE_KEY = 'irfan_table_items_v1';
 const STORAGE_ORDER_META_KEY = 'irfan_order_meta_v1';
+const STORAGE_DELIVERY_ADDRESS_KEY = 'irfan_delivery_address_v1';
 
 interface OrderMeta {
   orderType: OrderMode;
@@ -31,6 +37,29 @@ interface OrderMeta {
   guests: number;
   customerName: string;
   customerPhone: string;
+  paymentMethod: DeliveryPaymentMethod;
+}
+
+function getInitialDeliveryAddress(): DeliveryAddress {
+  try {
+    const raw = localStorage.getItem(STORAGE_DELIVERY_ADDRESS_KEY);
+    if (!raw) return EMPTY_DELIVERY_ADDRESS;
+    const parsed = JSON.parse(raw) as Partial<DeliveryAddress>;
+    return {
+      fullName: typeof parsed.fullName === 'string' ? parsed.fullName : '',
+      mobile: typeof parsed.mobile === 'string' ? parsed.mobile : '',
+      houseFlat: typeof parsed.houseFlat === 'string' ? parsed.houseFlat : '',
+      building: typeof parsed.building === 'string' ? parsed.building : '',
+      road: typeof parsed.road === 'string' ? parsed.road : '',
+      block: typeof parsed.block === 'string' ? parsed.block : '',
+      area: typeof parsed.area === 'string' ? parsed.area : '',
+      directions: typeof parsed.directions === 'string' ? parsed.directions : '',
+      lat: typeof parsed.lat === 'number' && Number.isFinite(parsed.lat) ? parsed.lat : null,
+      lng: typeof parsed.lng === 'number' && Number.isFinite(parsed.lng) ? parsed.lng : null,
+    };
+  } catch {
+    return EMPTY_DELIVERY_ADDRESS;
+  }
 }
 
 function getInitialOrderMeta(): OrderMeta {
@@ -56,6 +85,9 @@ function getInitialOrderMeta(): OrderMeta {
     // ignore URL errors
   }
 
+  const validPayment: DeliveryPaymentMethod =
+    saved.paymentMethod === 'Card on delivery' ? 'Card on delivery' : 'Cash on delivery';
+
   if (qrTable !== null) {
     return {
       orderType: 'Dine-in',
@@ -63,6 +95,7 @@ function getInitialOrderMeta(): OrderMeta {
       guests: typeof saved.guests === 'number' && saved.guests >= 1 && saved.guests <= 20 ? saved.guests : 2,
       customerName: typeof saved.customerName === 'string' ? saved.customerName : '',
       customerPhone: typeof saved.customerPhone === 'string' ? saved.customerPhone : '',
+      paymentMethod: validPayment,
     };
   }
 
@@ -86,6 +119,7 @@ function getInitialOrderMeta(): OrderMeta {
     guests: typeof saved.guests === 'number' && saved.guests >= 1 && saved.guests <= 20 ? saved.guests : 2,
     customerName: typeof saved.customerName === 'string' ? saved.customerName : '',
     customerPhone: typeof saved.customerPhone === 'string' ? saved.customerPhone : '',
+    paymentMethod: validPayment,
   };
 }
 
@@ -122,6 +156,9 @@ export default function App() {
   });
 
   const [orderMeta, setOrderMeta] = useState<OrderMeta>(() => getInitialOrderMeta());
+  const [deliveryAddress, setDeliveryAddress] = useState<DeliveryAddress>(() =>
+    getInitialDeliveryAddress()
+  );
   const [lightboxState, setLightboxState] = useState<LightboxState | null>(null);
 
   const [orderNumber] = useState('IR-0427');
@@ -151,7 +188,7 @@ export default function App() {
     }
   }, [tableItems]);
 
-  // Persist order type, selected table number, guests & contact info
+  // Persist order type, selected table number, guests, payment method & contact info
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_ORDER_META_KEY, JSON.stringify(orderMeta));
@@ -159,6 +196,15 @@ export default function App() {
       // ignore storage errors
     }
   }, [orderMeta]);
+
+  // Persist Bahrain delivery address to localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_DELIVERY_ADDRESS_KEY, JSON.stringify(deliveryAddress));
+    } catch {
+      // ignore storage errors
+    }
+  }, [deliveryAddress]);
 
   // Pause Lenis smooth scroll while lightbox is open
   useEffect(() => {
@@ -379,6 +425,12 @@ export default function App() {
           customerPhone={orderMeta.customerPhone}
           onChangeCustomerPhone={(customerPhone) =>
             setOrderMeta((prev) => ({ ...prev, customerPhone }))
+          }
+          deliveryAddress={deliveryAddress}
+          onChangeDeliveryAddress={setDeliveryAddress}
+          paymentMethod={orderMeta.paymentMethod}
+          onChangePaymentMethod={(paymentMethod) =>
+            setOrderMeta((prev) => ({ ...prev, paymentMethod }))
           }
           onOpenLightbox={handleOpenLightbox}
         />
