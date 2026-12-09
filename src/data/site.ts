@@ -61,12 +61,10 @@ export const SITE_DATA: SiteConfig = {
   addressEn: 'Bldg 423, Road 83, Block 907, Riffa East, Bahrain',
   addressAr: 'مبنى 423، طريق 83، مجمع 907، الرفاع الشرقي، البحرين',
   plusCode: '4H8F+CJ Riffa',
-  googleMapsUrl:
-    'https://www.google.com/maps/search/?api=1&query=Irfan+Pakistani+Restaurant+Riffa+East+Bahrain',
+  googleMapsUrl: 'https://maps.app.goo.gl/28Ltw7LvfMnN5VJo6?g_st=iw',
   googleMapsEmbedUrl:
-    'https://www.google.com/maps?q=4H8F+CJ+Riffa+Bahrain&output=embed',
-  googleReviewsUrl:
-    'https://www.google.com/maps/search/?api=1&query=Irfan+Pakistani+Restaurant+Riffa+East+Bahrain',
+    'https://www.google.com/maps?q=Irfan+Pakistani+Restaurant,+Bldg+423,+Road+83,+Block907+Riffa+East+riffa,+907&ftid=0x3e49adba68f204f9:0x4ee376aabe801059&output=embed',
+  googleReviewsUrl: 'https://maps.app.goo.gl/28Ltw7LvfMnN5VJo6?g_st=iw',
   instagramUrl: 'https://www.instagram.com/',
   hoursEn: 'Open daily · 6:00 AM – 11:50 PM',
   hoursAr: 'مفتوح يومياً · 6:00 صباحاً – 11:50 مساءً',
