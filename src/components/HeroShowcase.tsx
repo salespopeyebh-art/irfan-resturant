@@ -82,8 +82,7 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
       <div className="max-w-[1440px] mx-auto px-5 sm:px-10 lg:px-14 min-h-[inherit] grid grid-cols-1 lg:grid-cols-12 items-center gap-8">
         {/* Left ~42% editorial dish showcase */}
         <div className="lg:col-span-5 relative z-20 pt-4 lg:pt-16 pb-4">
-          <div className="flex items-center gap-2 text-[11px] sm:text-xs font-semibold tracking-[0.22em] uppercase text-[#F3E6D3]/80 mb-4">
-            <span className="w-5 h-px bg-[#F5C518]" />
+          <div className="flex items-center text-[11px] sm:text-xs font-semibold tracking-[0.22em] uppercase text-[#F3E6D3]/80 mb-4">
             <span>
               {lang === 'ar'
                 ? 'مطعم عرفان باكستاني · الرفاع الشرقي'
