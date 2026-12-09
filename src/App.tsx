@@ -10,18 +10,84 @@ import { Preloader } from './components/Preloader';
 import { Navbar } from './components/Navbar';
 import { HeroShowcase } from './components/HeroShowcase';
 import { MarqueeRibbon, ScrollingStatement } from './components/MarqueeRibbon';
-import { TableBuilder, TableOrderItem } from './components/TableBuilder';
+import { TableBuilder, OrderMode, TableOrderItem } from './components/TableBuilder';
 import { KitchenAndDining } from './components/KitchenAndDining';
 import { MenuBook } from './components/MenuBook';
 import { BookATable } from './components/BookATable';
 import { DrinksAndOffers } from './components/DrinksAndOffers';
 import { SplitKitchenAndReviews } from './components/SplitKitchenAndReviews';
+import { DishLightbox, LightboxState } from './components/DishLightbox';
 import { Footer } from './components/Footer';
 
 gsap.registerPlugin(ScrollTrigger);
 
 const STORAGE_LANG_KEY = 'irfan_lang_v1';
 const STORAGE_TABLE_KEY = 'irfan_table_items_v1';
+const STORAGE_ORDER_META_KEY = 'irfan_order_meta_v1';
+
+interface OrderMeta {
+  orderType: OrderMode;
+  tableNumber: number | null;
+  guests: number;
+  customerName: string;
+  customerPhone: string;
+}
+
+function getInitialOrderMeta(): OrderMeta {
+  let saved: Partial<OrderMeta> = {};
+  try {
+    const raw = localStorage.getItem(STORAGE_ORDER_META_KEY);
+    if (raw) saved = JSON.parse(raw);
+  } catch {
+    // ignore storage errors
+  }
+
+  let qrTable: number | null = null;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const rawTable = params.get('table');
+    if (rawTable !== null) {
+      const parsed = Number(rawTable);
+      if (Number.isInteger(parsed) && parsed >= 1 && parsed <= 20) {
+        qrTable = parsed;
+      }
+    }
+  } catch {
+    // ignore URL errors
+  }
+
+  if (qrTable !== null) {
+    return {
+      orderType: 'Dine-in',
+      tableNumber: qrTable,
+      guests: typeof saved.guests === 'number' && saved.guests >= 1 && saved.guests <= 20 ? saved.guests : 2,
+      customerName: typeof saved.customerName === 'string' ? saved.customerName : '',
+      customerPhone: typeof saved.customerPhone === 'string' ? saved.customerPhone : '',
+    };
+  }
+
+  const validOrderType: OrderMode =
+    saved.orderType === 'Dine-in' || saved.orderType === 'Takeaway' || saved.orderType === 'Delivery'
+      ? saved.orderType
+      : 'Takeaway';
+
+  const validTableNumber =
+    validOrderType === 'Dine-in' &&
+    typeof saved.tableNumber === 'number' &&
+    Number.isInteger(saved.tableNumber) &&
+    saved.tableNumber >= 1 &&
+    saved.tableNumber <= 20
+      ? saved.tableNumber
+      : null;
+
+  return {
+    orderType: validOrderType,
+    tableNumber: validTableNumber,
+    guests: typeof saved.guests === 'number' && saved.guests >= 1 && saved.guests <= 20 ? saved.guests : 2,
+    customerName: typeof saved.customerName === 'string' ? saved.customerName : '',
+    customerPhone: typeof saved.customerPhone === 'string' ? saved.customerPhone : '',
+  };
+}
 
 export default function App() {
   const [lang, setLang] = useState<Language>(() => {
@@ -55,6 +121,9 @@ export default function App() {
     }
   });
 
+  const [orderMeta, setOrderMeta] = useState<OrderMeta>(() => getInitialOrderMeta());
+  const [lightboxState, setLightboxState] = useState<LightboxState | null>(null);
+
   const [orderNumber] = useState('IR-0427');
   const lenisRef = useRef<Lenis | null>(null);
 
@@ -81,6 +150,25 @@ export default function App() {
       // ignore storage errors
     }
   }, [tableItems]);
+
+  // Persist order type, selected table number, guests & contact info
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_ORDER_META_KEY, JSON.stringify(orderMeta));
+    } catch {
+      // ignore storage errors
+    }
+  }, [orderMeta]);
+
+  // Pause Lenis smooth scroll while lightbox is open
+  useEffect(() => {
+    if (!lenisRef.current) return;
+    if (lightboxState) {
+      lenisRef.current.stop();
+    } else {
+      lenisRef.current.start();
+    }
+  }, [Boolean(lightboxState)]);
 
   // Lenis smooth scroll + GSAP ScrollTrigger sync
   useEffect(() => {
@@ -200,6 +288,26 @@ export default function App() {
     [scrollToSection]
   );
 
+  const handleOpenLightbox = useCallback((item: MenuItem, rect: DOMRect) => {
+    setLightboxState({
+      item,
+      originRect: {
+        top: rect.top,
+        left: rect.left,
+        width: rect.width,
+        height: rect.height,
+      },
+    });
+  }, []);
+
+  const handleSelectLightboxItem = useCallback((item: MenuItem) => {
+    setLightboxState((prev) => (prev ? { ...prev, item } : { item, originRect: null }));
+  }, []);
+
+  const handleCloseLightbox = useCallback(() => {
+    setLightboxState(null);
+  }, []);
+
   return (
     <div className="min-h-screen bg-[#FBF7F2] text-[#1E1414]">
       {!preloaderDone && (
@@ -233,6 +341,7 @@ export default function App() {
           lang={lang}
           onAddToTable={handleAddToTable}
           onSeeMenu={() => scrollToSection('table-builder')}
+          onOpenLightbox={handleOpenLightbox}
         />
 
         <MarqueeRibbon lang={lang} />
@@ -247,6 +356,31 @@ export default function App() {
           onRemoveItem={handleRemoveItem}
           onClearTable={handleClearTable}
           orderNumber={orderNumber}
+          orderType={orderMeta.orderType}
+          onChangeOrderType={(orderType) =>
+            setOrderMeta((prev) => ({
+              ...prev,
+              orderType,
+              tableNumber: orderType === 'Dine-in' ? prev.tableNumber : null,
+            }))
+          }
+          tableNumber={orderMeta.tableNumber}
+          onSelectTableNumber={(tableNumber) =>
+            setOrderMeta((prev) => ({ ...prev, tableNumber }))
+          }
+          guests={orderMeta.guests}
+          onChangeGuests={(guests) =>
+            setOrderMeta((prev) => ({ ...prev, guests }))
+          }
+          customerName={orderMeta.customerName}
+          onChangeCustomerName={(customerName) =>
+            setOrderMeta((prev) => ({ ...prev, customerName }))
+          }
+          customerPhone={orderMeta.customerPhone}
+          onChangeCustomerPhone={(customerPhone) =>
+            setOrderMeta((prev) => ({ ...prev, customerPhone }))
+          }
+          onOpenLightbox={handleOpenLightbox}
         />
 
         <KitchenAndDining
@@ -254,7 +388,11 @@ export default function App() {
           onSeeMenu={() => scrollToSection('open-book')}
         />
 
-        <MenuBook lang={lang} onAddToTable={handleAddToTable} />
+        <MenuBook
+          lang={lang}
+          onAddToTable={handleAddToTable}
+          onOpenLightbox={handleOpenLightbox}
+        />
 
         <BookATable lang={lang} tableItems={tableItems} />
 
@@ -264,6 +402,7 @@ export default function App() {
           lang={lang}
           onAddToTable={handleAddToTable}
           onJumpToCategory={handleJumpToCategory}
+          onOpenLightbox={handleOpenLightbox}
         />
 
         <SplitKitchenAndReviews
@@ -273,6 +412,14 @@ export default function App() {
       </main>
 
       <Footer lang={lang} />
+
+      <DishLightbox
+        state={lightboxState}
+        lang={lang}
+        onClose={handleCloseLightbox}
+        onSelectItem={handleSelectLightboxItem}
+        onAddToTable={handleAddToTable}
+      />
     </div>
   );
 }

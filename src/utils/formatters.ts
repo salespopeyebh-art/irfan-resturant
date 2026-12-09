@@ -12,6 +12,7 @@ export function formatPrice(price: number | null, lang: Language): string {
 export function buildOrderWhatsAppUrl(params: {
   orderId: string;
   orderType: 'Dine-in' | 'Takeaway' | 'Delivery';
+  tableNumber?: number | null;
   guests: number;
   customerName: string;
   customerPhone: string;
@@ -26,9 +27,17 @@ export function buildOrderWhatsAppUrl(params: {
     return `• ${qty} × ${item.nameEn} – BHD ${(item.price * qty).toFixed(3)}`;
   });
 
+  const orderHeaderLine =
+    params.orderType === 'Dine-in' && params.tableNumber
+      ? `New order (${params.orderId}) – Dine-in · Table ${params.tableNumber}`
+      : `New order (${params.orderId}) – ${params.orderType} (${params.guests} guests)`;
+
   const message = [
     `Hello Irfan Pakistani Restaurant 👋`,
-    `New order (${params.orderId}) – ${params.orderType} (${params.guests} guests)`,
+    orderHeaderLine,
+    ...(params.orderType === 'Dine-in' && params.tableNumber
+      ? [`Guests: ${params.guests}`]
+      : []),
     ...lines,
     `Total: BHD ${params.total.toFixed(3)}${params.hasAskUsItems ? ' (+ market-price items)' : ''}`,
     `Name: ${params.customerName || '___'}  Phone: ${params.customerPhone || '___'}`,

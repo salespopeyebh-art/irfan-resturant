@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { ArrowLeft, ArrowRight, Flame, Minus, Plus, UtensilsCrossed } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Flame, Minus, Plus, UtensilsCrossed, ZoomIn } from 'lucide-react';
 import { HERO_SIGNATURE_IDS, MENU_ITEMS, MenuItem } from '../data/menu';
 import { Language } from '../data/site';
 import { formatPrice } from '../utils/formatters';
@@ -10,12 +10,14 @@ interface HeroShowcaseProps {
   lang: Language;
   onAddToTable: (item: MenuItem, qty?: number) => void;
   onSeeMenu: () => void;
+  onOpenLightbox: (item: MenuItem, rect: DOMRect) => void;
 }
 
 export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
   lang,
   onAddToTable,
   onSeeMenu,
+  onOpenLightbox,
 }) => {
   const heroDishes = useMemo(
     () =>
@@ -346,13 +348,9 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
                   <button
                     key={dish.id}
                     type="button"
-                    onClick={() => {
-                      if (idx === activeIndex) {
-                        setDetailMode(true);
-                      } else {
-                        setActiveIndex(idx);
-                        setDetailMode(true);
-                      }
+                    onClick={(e) => {
+                      setActiveIndex(idx);
+                      onOpenLightbox(dish, e.currentTarget.getBoundingClientRect());
                     }}
                     style={{
                       left: `${leftPct}%`,
@@ -361,13 +359,17 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
                         isSelected ? 1.24 : 0.86
                       })`,
                     }}
-                    className={`absolute transition-all duration-700 cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-[#F5C518] ${
+                    className={`group/zoom absolute transition-all duration-700 cursor-zoom-in rounded-full focus-visible:outline-2 focus-visible:outline-[#F5C518] ${
                       isSelected ? 'z-30' : 'z-10 opacity-90 hover:opacity-100'
                     }`}
-                    aria-label={lang === 'ar' ? dish.nameAr : dish.nameEn}
+                    aria-label={
+                      lang === 'ar'
+                        ? `عرض صورة أكبر لـ ${dish.nameAr}`
+                        : `View larger image of ${dish.nameEn}`
+                    }
                   >
                     <div
-                      className={`rounded-full p-1 transition-all ${
+                      className={`relative rounded-full p-1 transition-all ${
                         isSelected ? 'ring-4 ring-[#F5C518] bg-[#F5C518]/20' : ''
                       }`}
                     >
@@ -377,6 +379,12 @@ export const HeroShowcase: React.FC<HeroShowcaseProps> = ({
                         variant="bowl"
                         sizeClass="w-24 h-24 sm:w-32 sm:h-32 lg:w-40 lg:h-40"
                       />
+                      <span
+                        className="opacity-0 group-hover/zoom:opacity-100 transition-opacity absolute bottom-1.5 right-1.5 w-6 h-6 rounded-full bg-[#2A0A0E]/85 text-[#F5C518] flex items-center justify-center shadow pointer-events-none"
+                        aria-hidden="true"
+                      >
+                        <ZoomIn className="w-3.5 h-3.5" />
+                      </span>
                     </div>
                   </button>
                 );

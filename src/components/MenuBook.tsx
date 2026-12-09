@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { ArrowLeft, ArrowRight, Plus } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Plus, ZoomIn } from 'lucide-react';
 import {
   CategoryId,
   MENU_CATEGORIES,
@@ -15,6 +15,7 @@ import { DishVisual, IrfanLogo } from './BrandMark';
 interface MenuBookProps {
   lang: Language;
   onAddToTable: (item: MenuItem, qty?: number) => void;
+  onOpenLightbox: (item: MenuItem, rect: DOMRect) => void;
 }
 
 interface BookSpread {
@@ -26,7 +27,11 @@ interface BookSpread {
   items?: MenuItem[];
 }
 
-export const MenuBook: React.FC<MenuBookProps> = ({ lang, onAddToTable }) => {
+export const MenuBook: React.FC<MenuBookProps> = ({
+  lang,
+  onAddToTable,
+  onOpenLightbox,
+}) => {
   const [spreadIdx, setSpreadIdx] = useState(0);
   const [mobilePageSide, setMobilePageSide] = useState<'left' | 'right'>('left');
   const [flipDirection, setFlipDirection] = useState<1 | -1>(1);
@@ -240,13 +245,32 @@ export const MenuBook: React.FC<MenuBookProps> = ({ lang, onAddToTable }) => {
         </div>
 
         <div className="relative z-10 flex items-center justify-center my-auto py-4">
-          <DishVisual
-            item={leadItem}
-            lang={lang}
-            variant="bowl"
-            surface="dark"
-            sizeClass="w-48 h-48 sm:w-60 sm:h-60"
-          />
+          <button
+            type="button"
+            onClick={(e) =>
+              onOpenLightbox(leadItem, e.currentTarget.getBoundingClientRect())
+            }
+            aria-label={
+              lang === 'ar'
+                ? `عرض صورة أكبر لـ ${leadItem.nameAr}`
+                : `View larger image of ${leadItem.nameEn}`
+            }
+            className="group/zoom relative cursor-zoom-in rounded-full focus-visible:outline-2 focus-visible:outline-[#F5C518]"
+          >
+            <DishVisual
+              item={leadItem}
+              lang={lang}
+              variant="bowl"
+              surface="dark"
+              sizeClass="w-48 h-48 sm:w-60 sm:h-60"
+            />
+            <span
+              className="opacity-0 group-hover/zoom:opacity-100 transition-opacity absolute bottom-2 right-2 w-7 h-7 rounded-full bg-[#2A0A0E]/85 text-[#F5C518] flex items-center justify-center shadow pointer-events-none"
+              aria-hidden="true"
+            >
+              <ZoomIn className="w-4 h-4" />
+            </span>
+          </button>
         </div>
 
         <div className="relative z-10">

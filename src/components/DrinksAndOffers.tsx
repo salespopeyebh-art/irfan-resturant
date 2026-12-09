@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { ArrowRight, Plus } from 'lucide-react';
+import { ArrowRight, Plus, ZoomIn } from 'lucide-react';
 import { CategoryId, MENU_ITEMS, MenuItem } from '../data/menu';
 import { Language, SITE_DATA } from '../data/site';
 import { formatPrice } from '../utils/formatters';
@@ -10,12 +10,14 @@ interface DrinksAndOffersProps {
   lang: Language;
   onAddToTable: (item: MenuItem, qty?: number) => void;
   onJumpToCategory: (category: CategoryId) => void;
+  onOpenLightbox: (item: MenuItem, rect: DOMRect) => void;
 }
 
 export const DrinksAndOffers: React.FC<DrinksAndOffersProps> = ({
   lang,
   onAddToTable,
   onJumpToCategory,
+  onOpenLightbox,
 }) => {
   const [offerIdx, setOfferIdx] = useState(0);
 
@@ -171,12 +173,31 @@ export const DrinksAndOffers: React.FC<DrinksAndOffersProps> = ({
                 </div>
 
                 <div className="my-auto flex justify-center">
-                  <DishVisual
-                    item={drink}
-                    lang={lang}
-                    variant="bowl"
-                    sizeClass="w-36 h-36 transition-transform duration-500 group-hover:scale-105"
-                  />
+                  <button
+                    type="button"
+                    onClick={(e) =>
+                      onOpenLightbox(drink, e.currentTarget.getBoundingClientRect())
+                    }
+                    aria-label={
+                      lang === 'ar'
+                        ? `عرض صورة أكبر لـ ${drink.nameAr}`
+                        : `View larger image of ${drink.nameEn}`
+                    }
+                    className="group/zoom relative cursor-zoom-in rounded-full focus-visible:outline-2 focus-visible:outline-[#F5C518]"
+                  >
+                    <DishVisual
+                      item={drink}
+                      lang={lang}
+                      variant="bowl"
+                      sizeClass="w-36 h-36 transition-transform duration-500 group-hover:scale-105"
+                    />
+                    <span
+                      className="opacity-0 group-hover/zoom:opacity-100 transition-opacity absolute bottom-1 right-1 w-6 h-6 rounded-full bg-[#2A0A0E]/85 text-[#F5C518] flex items-center justify-center shadow pointer-events-none"
+                      aria-hidden="true"
+                    >
+                      <ZoomIn className="w-3.5 h-3.5" />
+                    </span>
+                  </button>
                 </div>
 
                 <div>

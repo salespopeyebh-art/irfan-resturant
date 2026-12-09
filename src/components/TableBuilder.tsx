@@ -8,6 +8,7 @@ import {
   ShoppingBag,
   Trash2,
   X,
+  ZoomIn,
 } from 'lucide-react';
 import {
   CategoryId,
@@ -33,6 +34,8 @@ interface FlyingOrb {
   toY: number;
 }
 
+export type OrderMode = 'Dine-in' | 'Takeaway' | 'Delivery';
+
 interface TableBuilderProps {
   lang: Language;
   activeCategory: CategoryId;
@@ -43,7 +46,20 @@ interface TableBuilderProps {
   onRemoveItem: (itemId: string) => void;
   onClearTable: () => void;
   orderNumber: string;
+  orderType: OrderMode;
+  onChangeOrderType: (mode: OrderMode) => void;
+  tableNumber: number | null;
+  onSelectTableNumber: (num: number | null) => void;
+  guests: number;
+  onChangeGuests: (next: number) => void;
+  customerName: string;
+  onChangeCustomerName: (val: string) => void;
+  customerPhone: string;
+  onChangeCustomerPhone: (val: string) => void;
+  onOpenLightbox: (item: MenuItem, rect: DOMRect) => void;
 }
+
+const TABLE_NUMBERS = Array.from({ length: 20 }, (_, i) => i + 1);
 
 export const TableBuilder: React.FC<TableBuilderProps> = ({
   lang,
@@ -55,15 +71,43 @@ export const TableBuilder: React.FC<TableBuilderProps> = ({
   onRemoveItem,
   onClearTable,
   orderNumber,
+  orderType,
+  onChangeOrderType,
+  tableNumber,
+  onSelectTableNumber,
+  guests,
+  onChangeGuests,
+  customerName,
+  onChangeCustomerName,
+  customerPhone,
+  onChangeCustomerPhone,
+  onOpenLightbox,
 }) => {
-  const [orderType, setOrderType] = useState<'Dine-in' | 'Takeaway' | 'Delivery'>('Takeaway');
-  const [guests, setGuests] = useState(2);
-  const [customerName, setCustomerName] = useState('');
-  const [customerPhone, setCustomerPhone] = useState('');
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const [flyingOrbs, setFlyingOrbs] = useState<FlyingOrb[]>([]);
+  const [tableError, setTableError] = useState(false);
+  const [isShaking, setIsShaking] = useState(false);
 
   const tableSurfaceRef = useRef<HTMLDivElement>(null);
+  const shakeTimerRef = useRef<number | null>(null);
+
+  const triggerTableValidation = () => {
+    setTableError(true);
+    setIsShaking(false);
+    window.requestAnimationFrame(() => {
+      setIsShaking(true);
+    });
+    const selectors = document.querySelectorAll<HTMLElement>('[data-table-selector="true"]');
+    selectors.forEach((el) => {
+      if (el.offsetParent !== null) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    });
+    if (shakeTimerRef.current) window.clearTimeout(shakeTimerRef.current);
+    shakeTimerRef.current = window.setTimeout(() => {
+      setIsShaking(false);
+    }, 460);
+  };
 
   const filteredDishes = useMemo(
     () => MENU_ITEMS.filter((m) => m.category === activeCategory),
@@ -142,6 +186,7 @@ export const TableBuilder: React.FC<TableBuilderProps> = ({
   const whatsappUrl = buildOrderWhatsAppUrl({
     orderId: orderNumber,
     orderType,
+    tableNumber,
     guests,
     customerName,
     customerPhone,
@@ -150,20 +195,30 @@ export const TableBuilder: React.FC<TableBuilderProps> = ({
     hasAskUsItems,
   });
 
+  const canSendWhatsApp =
+    tableItems.length > 0 && (orderType !== 'Dine-in' || tableNumber !== null);
+
   // Receipt component shared by desktop sticky card and mobile bottom sheet
   const ReceiptContent = (
     <div className="bg-white rounded-[24px] overflow-hidden border border-[#7A0E2A]/12 shadow-[0_18px_45px_rgba(42,10,14,0.12)]">
       {/* Maroon Receipt Header */}
-      <div className="bg-[#7A0E2A] text-[#F3E6D3] px-5 py-4 flex items-center justify-between">
-        <div>
+      <div className="bg-[#7A0E2A] text-[#F3E6D3] px-5 py-4 flex items-center justify-between gap-2">
+        <div className="min-w-0">
           <p className="text-[10px] tracking-[0.22em] uppercase text-[#F5C518] font-bold">
             {lang === 'ar' ? 'طلبك الحالي' : 'YOUR TABLE'}
           </p>
           <h3 className="font-display text-2xl tracking-wide uppercase">
             {totalItems} {lang === 'ar' ? 'أصناف' : totalItems === 1 ? 'ITEM' : 'ITEMS'}
           </h3>
+          {orderType === 'Dine-in' && tableNumber !== null && (
+            <p className="text-[11px] font-bold text-[#F5C518] mt-0.5">
+              {lang === 'ar'
+                ? `محلي · طاولة ${tableNumber}`
+                : `Dine-in · Table ${tableNumber}`}
+            </p>
+          )}
         </div>
-        <div className="text-right rtl:text-left">
+        <div className="text-right rtl:text-left shrink-0">
           <span className="font-mono text-xs text-[#F3E6D3]/75 block">{orderNumber}</span>
           <span className="text-[11px] text-[#F5C518] font-semibold">
             {guests} {lang === 'ar' ? 'ضيوف' : 'guests'}
@@ -182,7 +237,13 @@ export const TableBuilder: React.FC<TableBuilderProps> = ({
               <button
                 key={mode}
                 type="button"
-                onClick={() => setOrderType(mode)}
+                onClick={() => {
+                  onChangeOrderType(mode);
+                  if (mode !== 'Dine-in') {
+                    onSelectTableNumber(null);
+                    setTableError(false);
+                  }
+                }}
                 className={`py-1.5 px-2 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
                   active
                     ? 'bg-[#7A0E2A] text-[#F5C518]'
@@ -195,6 +256,68 @@ export const TableBuilder: React.FC<TableBuilderProps> = ({
           })}
         </div>
 
+        {/* Dine-in Table Number selector (1–20) */}
+        {orderType === 'Dine-in' && (
+          <motion.div
+            data-table-selector="true"
+            animate={
+              isShaking
+                ? { x: [0, -7, 7, -5, 5, -2, 2, 0] }
+                : { x: 0 }
+            }
+            transition={{ duration: 0.42 }}
+            className="rounded-2xl bg-[#FBF7F2] border border-[#7A0E2A]/12 p-3"
+          >
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs font-bold text-[#7A0E2A]">
+                {lang === 'ar' ? 'رقم الطاولة' : 'Table number'}
+              </span>
+              {tableNumber !== null && (
+                <span className="text-[11px] font-bold text-[#7A0E2A] tabular-nums">
+                  {lang === 'ar' ? `طاولة ${tableNumber}` : `Table ${tableNumber}`}
+                </span>
+              )}
+            </div>
+
+            <div
+              dir="ltr"
+              className="grid grid-cols-4 lg:grid-cols-5 gap-2"
+              role="group"
+              aria-label={lang === 'ar' ? 'رقم الطاولة' : 'Table number'}
+            >
+              {TABLE_NUMBERS.map((num) => {
+                const selected = tableNumber === num;
+                return (
+                  <button
+                    key={num}
+                    type="button"
+                    onClick={() => {
+                      onSelectTableNumber(num);
+                      setTableError(false);
+                    }}
+                    aria-pressed={selected}
+                    className={`w-9 h-9 lg:w-8 lg:h-8 xl:w-9 xl:h-9 mx-auto rounded-full text-xs font-bold tabular-nums border transition-all cursor-pointer flex items-center justify-center ${
+                      selected
+                        ? 'bg-[#F5C518] text-[#1E1414] border-[#F5C518] shadow-sm scale-105'
+                        : 'bg-[#F3E6D3] text-[#7A0E2A] border-[#7A0E2A]/35 hover:border-[#7A0E2A]'
+                    }`}
+                  >
+                    {num}
+                  </button>
+                );
+              })}
+            </div>
+
+            {tableError && (
+              <p role="alert" className="text-xs font-semibold text-red-600 mt-2">
+                {lang === 'ar'
+                  ? 'يرجى اختيار رقم الطاولة'
+                  : 'Please choose your table number'}
+              </p>
+            )}
+          </motion.div>
+        )}
+
         {/* Guests stepper */}
         <div className="flex items-center justify-between text-xs border-b border-[#7A0E2A]/10 pb-3">
           <span className="font-semibold text-[#7A6A62]">
@@ -203,7 +326,7 @@ export const TableBuilder: React.FC<TableBuilderProps> = ({
           <div className="inline-flex items-center gap-2.5">
             <button
               type="button"
-              onClick={() => setGuests((g) => Math.max(1, g - 1))}
+              onClick={() => onChangeGuests(Math.max(1, guests - 1))}
               className="w-7 h-7 rounded-full border border-[#7A0E2A]/20 flex items-center justify-center hover:bg-[#F3E6D3] cursor-pointer"
               aria-label="Decrease guests"
             >
@@ -212,7 +335,7 @@ export const TableBuilder: React.FC<TableBuilderProps> = ({
             <span className="font-bold tabular-nums w-4 text-center">{guests}</span>
             <button
               type="button"
-              onClick={() => setGuests((g) => Math.min(20, g + 1))}
+              onClick={() => onChangeGuests(Math.min(20, guests + 1))}
               className="w-7 h-7 rounded-full border border-[#7A0E2A]/20 flex items-center justify-center hover:bg-[#F3E6D3] cursor-pointer"
               aria-label="Increase guests"
             >
@@ -290,14 +413,14 @@ export const TableBuilder: React.FC<TableBuilderProps> = ({
           <input
             type="text"
             value={customerName}
-            onChange={(e) => setCustomerName(e.target.value)}
+            onChange={(e) => onChangeCustomerName(e.target.value)}
             placeholder={lang === 'ar' ? 'الاسم' : 'Your name'}
             className="px-3 py-2 rounded-xl border border-[#7A0E2A]/15 bg-[#FBF7F2] text-xs focus:outline-2 focus:outline-[#7A0E2A]"
           />
           <input
             type="tel"
             value={customerPhone}
-            onChange={(e) => setCustomerPhone(e.target.value)}
+            onChange={(e) => onChangeCustomerPhone(e.target.value)}
             placeholder={lang === 'ar' ? 'الهاتف (+973)' : 'Phone (+973)'}
             className="px-3 py-2 rounded-xl border border-[#7A0E2A]/15 bg-[#FBF7F2] text-xs focus:outline-2 focus:outline-[#7A0E2A]"
           />
@@ -322,15 +445,22 @@ export const TableBuilder: React.FC<TableBuilderProps> = ({
 
         {/* WhatsApp CTA */}
         <a
-          href={tableItems.length > 0 ? whatsappUrl : undefined}
-          target="_blank"
-          rel="noopener noreferrer"
+          href={canSendWhatsApp ? whatsappUrl : '#table-number-required'}
+          target={canSendWhatsApp ? '_blank' : undefined}
+          rel={canSendWhatsApp ? 'noopener noreferrer' : undefined}
           onClick={(e) => {
-            if (tableItems.length === 0) e.preventDefault();
+            if (tableItems.length === 0) {
+              e.preventDefault();
+              return;
+            }
+            if (orderType === 'Dine-in' && tableNumber === null) {
+              e.preventDefault();
+              triggerTableValidation();
+            }
           }}
           className={`w-full py-3.5 px-5 rounded-full font-bold text-sm flex items-center justify-center gap-2 transition-all ${
             tableItems.length > 0
-              ? 'bg-[#F5C518] text-[#1E1414] hover:bg-[#ffe055] active:scale-[0.98] shadow-md'
+              ? 'bg-[#F5C518] text-[#1E1414] hover:bg-[#ffe055] active:scale-[0.98] shadow-md cursor-pointer'
               : 'bg-[#F3E6D3] text-[#7A6A62] cursor-not-allowed'
           }`}
         >
@@ -519,13 +649,32 @@ export const TableBuilder: React.FC<TableBuilderProps> = ({
                   key={dish.id}
                   className="bg-white rounded-[22px] p-3.5 sm:p-4 border border-[#7A0E2A]/10 hover:border-[#7A0E2A]/30 hover:-translate-y-0.5 hover:shadow-md transition-all duration-200 flex items-center gap-3.5"
                 >
-                  {/* Thumbnail or tasteful maroon plate placeholder */}
-                  <DishVisual
-                    item={dish}
-                    lang={lang}
-                    variant="placeholder"
-                    sizeClass="w-16 h-16 sm:w-18 sm:h-18"
-                  />
+                  {/* Thumbnail or tasteful maroon plate placeholder (click to zoom lightbox) */}
+                  <button
+                    type="button"
+                    onClick={(e) =>
+                      onOpenLightbox(dish, e.currentTarget.getBoundingClientRect())
+                    }
+                    aria-label={
+                      lang === 'ar'
+                        ? `عرض صورة أكبر لـ ${dish.nameAr}`
+                        : `View larger image of ${dish.nameEn}`
+                    }
+                    className="relative group/zoom cursor-zoom-in rounded-2xl shrink-0 focus-visible:outline-2 focus-visible:outline-[#7A0E2A]"
+                  >
+                    <DishVisual
+                      item={dish}
+                      lang={lang}
+                      variant="placeholder"
+                      sizeClass="w-16 h-16 sm:w-18 sm:h-18"
+                    />
+                    <span
+                      className="opacity-0 group-hover/zoom:opacity-100 transition-opacity absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-[#2A0A0E]/85 text-[#F5C518] flex items-center justify-center shadow pointer-events-none"
+                      aria-hidden="true"
+                    >
+                      <ZoomIn className="w-3 h-3" />
+                    </span>
+                  </button>
 
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-2">
